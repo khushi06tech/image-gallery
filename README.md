@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Image Gallery
 
-## Getting Started
+A responsive image gallery built with Next.js where users can browse, search and filter images.
 
-First, run the development server:
+**Live demo:** https://image-gallery-three-flame.vercel.app/
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Features
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- Responsive grid layout (1 column on phones, up to 4 on large screens)
+- Search images by name (case-insensitive)
+- Category filters: All, Nature, Technology, People, Architecture
+- Search and category filters work together
+- Click an image to open a larger preview (modal)
+- Close the modal with the ✕ button, the Esc key, or by clicking outside it
+- Friendly "No images found" message when nothing matches
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tech Stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Next.js (App Router)
+- TypeScript
+- Tailwind CSS
+- React Hooks (useState, useEffect)
+- Static image data (images stored in public/images)
 
-## Learn More
+## Project Structure
 
-To learn more about Next.js, take a look at the following resources:
+    app/
+      layout.tsx          Page wrapper and tab title
+      page.tsx            Home page, holds all state and filtering logic
+    components/
+      SearchBar.tsx       Search input
+      CategoryFilter.tsx  Category buttons
+      ImageGrid.tsx       Responsive grid
+      ImageCard.tsx       One image tile
+      ImageModal.tsx      Large preview popup
+    data/
+      images.ts           Static list of images
+    types/
+      image.ts            TypeScript types (ImageItem, Category)
+    public/images/        Image files
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How It Works
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The home page (app/page.tsx) keeps three pieces of state with useState: the search text, the selected category and the currently opened image. It filters the static image list by name and category, then passes the result to the grid. State flows down to the components as props, and events (typing, clicking) flow back up through callback functions.
 
-## Deploy on Vercel
+## Run Locally
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+    git clone https://github.com/khushi06tech/image-gallery.git
+    cd image-gallery
+    npm install
+    npm run dev
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Then open http://localhost:3000 in your browser.
+
+## Deployment
+
+Deployed on Vercel. Every push to the main branch redeploys the site automatically.

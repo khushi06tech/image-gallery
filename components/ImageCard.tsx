@@ -1,3 +1,4 @@
+import { CldImage } from "next-cloudinary";
 import { ImageItem } from "../types/image";
 
 type Props = {
@@ -11,9 +12,13 @@ export default function ImageCard({ image, onSelect }: Props) {
       onClick={() => onSelect(image)}
       className="overflow-hidden rounded-lg bg-white text-left shadow transition hover:shadow-lg"
     >
-      <img
-        src={image.url}
+      <CldImage
+        src={image.publicId}
         alt={image.name}
+        width={600}
+        height={400}
+        crop="fill"
+        sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
         className="h-48 w-full object-cover"
       />
       <div className="p-3">

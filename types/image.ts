@@ -4,5 +4,5 @@ export type ImageItem = {
   id: number;
   name: string;
   category: Category;
-  url: string;
+  publicId: string;
 };

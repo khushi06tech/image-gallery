@@ -1,5 +1,5 @@
 "use client";
-
+import { CldImage } from "next-cloudinary";
 import { useEffect } from "react";
 import { ImageItem } from "../types/image";
 
@@ -33,11 +33,14 @@ export default function ImageModal({ image, onClose }: Props) {
         >
           ✕
         </button>
-        <img
-          src={image.url}
-          alt={image.name}
-          className="max-h-[70vh] w-full bg-black object-contain"
-        />
+        <CldImage
+  src={image.publicId}
+  alt={image.name}
+  width={1200}
+  height={800}
+  sizes="(min-width: 768px) 768px, 100vw"
+  className="max-h-[70vh] w-full bg-black object-contain"
+           /> 
         <div className="p-4">
           <h2 className="text-xl font-semibold text-gray-900">{image.name}</h2>
           <p className="text-gray-500">{image.category}</p>

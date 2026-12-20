@@ -5,12 +5,15 @@ type Props = {
 
 export default function SearchBar({ value, onChange }: Props) {
   return (
-    <input
-      type="text"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder="Search images by name..."
-      className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none"
-    />
+    <div className="relative">
+      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2">🔍</span>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Search images by name..."
+        className="w-full rounded-full border border-slate-200 bg-white/80 py-3 pl-11 pr-4 text-slate-900 shadow-sm backdrop-blur placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100"
+      />
+    </div>
   );
 }

@@ -22,10 +22,10 @@ export default function CategoryFilter({ selected, onSelect }: Props) {
         <button
           key={category}
           onClick={() => onSelect(category)}
-          className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
+          className={`rounded-full px-4 py-2 text-sm font-medium transition active:scale-95 ${
             selected === category
-              ? "bg-blue-600 text-white"
-              : "bg-white text-gray-700 hover:bg-gray-200"
+              ? "bg-gradient-to-r from-indigo-600 to-pink-500 text-white shadow-md"
+              : "bg-white/80 text-slate-700 hover:bg-white hover:shadow dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
           }`}
         >
           {category}

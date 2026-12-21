@@ -3,9 +3,9 @@ import ImageCard from "./ImageCard";
 
 type Props = {
   images: ImageItem[];
-  favoriteIds: number[];
+  favoriteIds: string[];
   onSelect: (image: ImageItem) => void;
-  onToggleFavorite: (id: number) => void;
+  onToggleFavorite: (id: string) => void;
 };
 
 export default function ImageGrid({ images, favoriteIds, onSelect, onToggleFavorite }: Props) {

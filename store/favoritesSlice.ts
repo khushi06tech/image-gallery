@@ -2,22 +2,20 @@ import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { saveFavoriteToServer } from "../lib/api";
 
 type FavoritesState = {
-  ids: number[];
+  ids: string[];
   error: string | null;
 };
 
 const initialState: FavoritesState = { ids: [], error: null };
 
-// The "save to server" job
 export const toggleFavorite = createAsyncThunk(
   "favorites/toggle",
-  async (arg: { id: number; favorite: boolean }) => {
+  async (arg: { id: string; favorite: boolean }) => {
     await saveFavoriteToServer(arg.id, arg.favorite);
   }
 );
 
-// Adds the id if missing, removes it if present
-function flip(state: FavoritesState, id: number) {
+function flip(state: FavoritesState, id: string) {
   state.ids = state.ids.includes(id)
     ? state.ids.filter((x) => x !== id)
     : [...state.ids, id];
@@ -27,7 +25,7 @@ const favoritesSlice = createSlice({
   name: "favorites",
   initialState,
   reducers: {
-    setFavorites(state, action: PayloadAction<number[]>) {
+    setFavorites(state, action: PayloadAction<string[]>) {
       state.ids = action.payload;
     },
     clearError(state) {
@@ -36,12 +34,12 @@ const favoritesSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // OPTIMISTIC UPDATE: change the screen immediately, before the server answers
+      // Optimistic update: change the screen first
       .addCase(toggleFavorite.pending, (state, action) => {
         flip(state, action.meta.arg.id);
         state.error = null;
       })
-      // ROLLBACK: the server said no, so undo the change
+      // Rollback: the "server" said no, so undo
       .addCase(toggleFavorite.rejected, (state, action) => {
         flip(state, action.meta.arg.id);
         state.error = "Could not save. Your change was undone.";

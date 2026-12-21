@@ -5,7 +5,7 @@ type Props = {
   image: ImageItem;
   isFavorite: boolean;
   onSelect: (image: ImageItem) => void;
-  onToggleFavorite: (id: number) => void;
+  onToggleFavorite: (id: string) => void;
 };
 
 export default function ImageCard({ image, isFavorite, onSelect, onToggleFavorite }: Props) {

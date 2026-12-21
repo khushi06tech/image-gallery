@@ -6,8 +6,8 @@ import ImageGrid from "../components/ImageGrid";
 import ImageModal from "../components/ImageModal";
 import SearchBar from "../components/SearchBar";
 import ThemeToggle from "../components/ThemeToggle";
-import { images } from "../data/images";
 import { ImageItem } from "../types/image";
+import { useImages } from "../lib/useImages";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { clearError, toggleFavorite } from "../store/favoritesSlice";
 
@@ -17,9 +17,14 @@ export default function Home() {
   const [selectedImage, setSelectedImage] = useState<ImageItem | null>(null);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
+  // Photos now come from your API
+  const { images, loading, error: loadError, reload } = useImages();
+
   const dispatch = useAppDispatch();
   const favoriteIds = useAppSelector((state) => state.favorites.ids);
   const error = useAppSelector((state) => state.favorites.error);
+
+  const favoriteCount = images.filter((image) => favoriteIds.includes(image.id)).length;
 
   const filteredImages = useMemo(
     () =>
@@ -29,10 +34,10 @@ export default function Home() {
         const matchesFavorite = !favoritesOnly || favoriteIds.includes(image.id);
         return matchesSearch && matchesCategory && matchesFavorite;
       }),
-    [search, category, favoritesOnly, favoriteIds]
+    [images, search, category, favoritesOnly, favoriteIds]
   );
 
-  const handleToggleFavorite = (id: number) => {
+  const handleToggleFavorite = (id: string) => {
     dispatch(toggleFavorite({ id, favorite: !favoriteIds.includes(id) }));
   };
 
@@ -71,15 +76,34 @@ export default function Home() {
                 : "bg-white/80 text-slate-700 hover:bg-white hover:shadow dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-700"
             }`}
           >
-            ❤️ Favorites ({favoriteIds.length})
+            ❤️ Favorites ({favoriteCount})
           </button>
         </div>
 
-        <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
-          {filteredImages.length} {filteredImages.length === 1 ? "photo" : "photos"}
-        </p>
+        {!loading && !(loadError && images.length === 0) && (
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
+            {filteredImages.length} {filteredImages.length === 1 ? "photo" : "photos"}
+          </p>
+        )}
 
-        {filteredImages.length === 0 ? (
+        {loading && images.length === 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="h-64 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+            ))}
+          </div>
+        ) : loadError && images.length === 0 ? (
+          <div className="py-20 text-center">
+            <p className="text-5xl">😕</p>
+            <p className="mt-4 text-lg font-medium">{loadError}</p>
+            <button
+              onClick={reload}
+              className="mt-4 rounded-full bg-indigo-600 px-5 py-2 text-white transition hover:bg-indigo-700 active:scale-95"
+            >
+              Try again
+            </button>
+          </div>
+        ) : filteredImages.length === 0 ? (
           <div className="py-20 text-center">
             <p className="text-5xl">🔍</p>
             <p className="mt-4 text-lg font-medium">No images found</p>

@@ -1,7 +1,7 @@
 export type Category = "Nature" | "Technology" | "People" | "Architecture";
 
 export type ImageItem = {
-  id: number;
+  id: string;
   name: string;
   category: Category;
   publicId: string;

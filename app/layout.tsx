@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Poppins } from "next/font/google";
 import "./globals.css";
 import StoreProvider from "../store/StoreProvider";
+import AdminBar from "../components/AdminBar";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -30,7 +31,10 @@ export default function RootLayout({
       </head>
       <body className={`${poppins.variable} antialiased`}>
         <Suspense fallback={null}>
-          <StoreProvider>{children}</StoreProvider>
+          <StoreProvider>
+            {children}
+            <AdminBar />
+          </StoreProvider>
         </Suspense>
       </body>
     </html>

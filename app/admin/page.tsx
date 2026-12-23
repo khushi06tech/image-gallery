@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CldImage } from "next-cloudinary";
@@ -16,6 +16,7 @@ import {
 } from "../../lib/galleryApi";
 
 const CATEGORIES: Category[] = ["Nature", "Technology", "People", "Architecture"];
+const MAX_SIZE = 4 * 1024 * 1024; // 4 MB
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
@@ -28,19 +29,22 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
-  // "Add" form
+  // Upload flow
+  const pickerRef = useRef<HTMLInputElement>(null);
+  const [newFile, setNewFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<Category>("Nature");
-  const [file, setFile] = useState<File | null>(null);
-  const [fileKey, setFileKey] = useState(0);
+  const [uploadError, setUploadError] = useState("");
 
-  // "Edit" form
+  // Edit flow
+  const editPickerRef = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState<Category>("Nature");
   const [editFile, setEditFile] = useState<File | null>(null);
 
-  // Only a logged-in admin may stay on this page
+  // Only a logged-in admin may stay here
   useEffect(() => {
     if (!getToken()) {
       router.replace("/admin/login");
@@ -48,11 +52,28 @@ export default function AdminPage() {
     }
     checkSession()
       .then(() => setReady(true))
-      .catch(() => {
-        clearToken();
-        router.replace("/admin/login");
+      .catch((err: { status?: number }) => {
+        if (err?.status === 401) {
+          // The server clearly said the token is invalid or expired
+          clearToken();
+          router.replace("/admin/login");
+        } else {
+          // A hiccup (slow server, no internet): stay logged in
+          setReady(true);
+          setMessage({
+            type: "error",
+            text: "Could not reach the server to confirm your login. Actions may fail until it reconnects.",
+          });
+        }
       });
   }, [router]);
+
+  // Frees the preview picture from memory when it is no longer needed
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   function handleError(err: unknown) {
     const e = err as { status?: number; message?: string };
@@ -69,40 +90,76 @@ export default function AdminPage() {
     router.push("/admin/login");
   }
 
-  // CREATE
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    if (!file) {
-      setMessage({ type: "error", text: "Please choose a photo." });
+  // ---------- UPLOAD ----------
+  // 1) The Upload button opens the file picker
+  // 2) After choosing a photo, a small window appears with Name, Category and Submit
+  function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = ""; // lets you choose the same file again later
+    if (!picked) return;
+    if (picked.size > MAX_SIZE) {
+      setMessage({ type: "error", text: "That photo is bigger than 4 MB. Please choose a smaller one." });
       return;
     }
+    setMessage(null);
+    setUploadError("");
+    setNewFile(picked);
+    setPreviewUrl(URL.createObjectURL(picked));
+    setName(picked.name.replace(/\.[^.]+$/, "")); // file name without ".jpg"
+    setCategory("Nature");
+  }
+
+  function closeUpload() {
+    setNewFile(null);
+    setPreviewUrl(null);
+    setUploadError("");
+  }
+
+  async function handleUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newFile) return;
     setBusy(true);
+    setUploadError("");
     try {
       const form = new FormData();
       form.append("name", name);
       form.append("category", category);
-      form.append("file", file);
+      form.append("file", newFile);
       await createImage(form);
-      setName("");
-      setFile(null);
-      setFileKey((k) => k + 1);
+      closeUpload();
       await reload();
       setMessage({ type: "ok", text: "Photo added." });
     } catch (err) {
-      handleError(err);
+      const e2 = err as { status?: number; message?: string };
+      if (e2.status === 401) {
+        clearToken();
+        router.replace("/admin/login");
+        return;
+      }
+      setUploadError(e2.message || "Upload failed");
     } finally {
       setBusy(false);
     }
   }
 
-  // UPDATE
+  // ---------- EDIT ----------
   function startEdit(id: string, currentName: string, currentCategory: Category) {
     setEditingId(id);
     setEditName(currentName);
     setEditCategory(currentCategory);
     setEditFile(null);
     setMessage(null);
+  }
+
+  function handleEditPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    if (picked.size > MAX_SIZE) {
+      setMessage({ type: "error", text: "That photo is bigger than 4 MB. Please choose a smaller one." });
+      return;
+    }
+    setEditFile(picked);
   }
 
   async function handleSave(id: string) {
@@ -124,7 +181,7 @@ export default function AdminPage() {
     }
   }
 
-  // DELETE
+  // ---------- DELETE ----------
   async function handleDelete(id: string, photoName: string) {
     if (!window.confirm(`Delete "${photoName}"? This cannot be undone.`)) return;
     setBusy(true);
@@ -182,41 +239,23 @@ export default function AdminPage() {
           </p>
         )}
 
-        {/* ADD */}
-        <form onSubmit={handleAdd} className="mb-8 rounded-2xl bg-white p-5 shadow-md dark:bg-slate-800">
-          <h2 className="mb-4 text-lg font-semibold">Add a new photo</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm">Name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} className={inputClass} />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm">Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value as Category)} className={inputClass}>
-                {CATEGORIES.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="mt-4">
-            <label className="mb-1 block text-sm">Photo (max 4 MB)</label>
-            <input
-              key={fileKey}
-              type="file"
-              accept="image/*"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm"
-            />
+        {/* UPLOAD BUTTON */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-white p-5 shadow-md dark:bg-slate-800">
+          <div>
+            <h2 className="text-lg font-semibold">Add a new photo</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Click Upload, choose a photo, then confirm its name and category.
+            </p>
           </div>
           <button
-            type="submit"
+            onClick={() => pickerRef.current?.click()}
             disabled={busy}
-            className="mt-4 rounded-lg bg-gradient-to-r from-indigo-600 to-pink-500 px-5 py-2 font-medium text-white transition hover:opacity-90 active:scale-95 disabled:opacity-60"
+            className="rounded-lg bg-gradient-to-r from-indigo-600 to-pink-500 px-6 py-2.5 font-medium text-white transition hover:opacity-90 active:scale-95 disabled:opacity-60"
           >
-            {busy ? "Please wait..." : "Upload"}
+            ⬆ Upload
           </button>
-        </form>
+          <input ref={pickerRef} type="file" accept="image/*" onChange={handlePick} className="hidden" />
+        </div>
 
         {/* LIST */}
         <h2 className="mb-3 text-lg font-semibold">Your photos ({images.length})</h2>
@@ -271,13 +310,17 @@ export default function AdminPage() {
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-sm">Replace photo (optional)</label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => setEditFile(e.target.files?.[0] ?? null)}
-                      className="block w-full text-sm"
-                    />
+                    <input ref={editPickerRef} type="file" accept="image/*" onChange={handleEditPick} className="hidden" />
+                    <button
+                      type="button"
+                      onClick={() => editPickerRef.current?.click()}
+                      className="rounded-lg bg-slate-100 px-4 py-2 text-sm transition hover:bg-slate-200 active:scale-95 dark:bg-slate-700 dark:hover:bg-slate-600"
+                    >
+                      Replace photo
+                    </button>
+                    <span className="ml-3 text-sm text-slate-500 dark:text-slate-400">
+                      {editFile ? editFile.name : "Keeping the current photo"}
+                    </span>
                   </div>
                   <div className="flex gap-2 sm:col-span-2">
                     <button
@@ -285,7 +328,7 @@ export default function AdminPage() {
                       disabled={busy}
                       className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white transition hover:bg-indigo-700 active:scale-95 disabled:opacity-60"
                     >
-                      Save
+                      {busy ? "Saving..." : "Save"}
                     </button>
                     <button
                       onClick={() => setEditingId(null)}
@@ -300,6 +343,75 @@ export default function AdminPage() {
           ))}
         </ul>
       </div>
+
+      {/* UPLOAD WINDOW: appears after you choose a photo */}
+      {newFile && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => !busy && closeUpload()}
+        >
+          <form
+            onSubmit={handleUpload}
+            onClick={(e) => e.stopPropagation()}
+            className="pop-in w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-800"
+          >
+            <h2 className="mb-4 text-lg font-semibold">Add this photo</h2>
+
+            {previewUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={previewUrl}
+                alt="Preview"
+                className="mb-4 max-h-56 w-full rounded-lg bg-black object-contain"
+              />
+            )}
+
+            <label className="mb-1 block text-sm">Name</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              maxLength={80}
+              className={`${inputClass} mb-3`}
+            />
+
+            <label className="mb-1 block text-sm">Category</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as Category)}
+              className={inputClass}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+
+            {uploadError && (
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+                {uploadError}
+              </p>
+            )}
+
+            <div className="mt-5 flex gap-2">
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-gradient-to-r from-indigo-600 to-pink-500 px-5 py-2 font-medium text-white transition hover:opacity-90 active:scale-95 disabled:opacity-60"
+              >
+                {busy ? "Uploading..." : "Submit"}
+              </button>
+              <button
+                type="button"
+                onClick={closeUpload}
+                disabled={busy}
+                className="rounded-lg bg-slate-100 px-5 py-2 transition hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }

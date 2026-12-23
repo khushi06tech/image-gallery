@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { login, saveToken } from "../../../lib/galleryApi";
+import { checkSession, clearToken, getToken, login, saveToken } from "../../../lib/galleryApi";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -11,6 +11,16 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // "Remember me": if a valid token is already saved, skip the login form
+  useEffect(() => {
+    if (!getToken()) return;
+    checkSession()
+      .then(() => router.replace("/admin"))
+      .catch((err: { status?: number }) => {
+        if (err?.status === 401) clearToken(); // only a truly invalid token is thrown away
+      });
+  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
